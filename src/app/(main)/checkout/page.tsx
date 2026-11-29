@@ -62,9 +62,29 @@ export default function CheckoutPage() {
     setSaved(false);
   };
 
+  const handleBlur = (field: keyof DeliveryInfo) => {
+    const normalizedForm = { ...form, phone: form.phone.replace(/\s/g, "") };
+    const nextErrors = validateDeliveryInfo(normalizedForm);
+    setErrors(nextErrors);
+  };
+
+  const handlePhoneChange = (value: string) => {
+    const digits = value.replace(/\D/g, "");
+    let formatted = digits;
+    if (digits.length > 3) {
+      formatted = digits.slice(0, 3) + " " + digits.slice(3);
+    }
+    if (digits.length > 7) {
+      formatted = formatted.slice(0, 8) + " " + formatted.slice(8);
+    }
+    setForm((prev) => ({ ...prev, phone: formatted }));
+    setSaved(false);
+  };
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const nextErrors = validateDeliveryInfo(form);
+    const normalizedForm = { ...form, phone: form.phone.replace(/\s/g, "") };
+    const nextErrors = validateDeliveryInfo(normalizedForm);
     setErrors(nextErrors);
 
     if (hasDeliveryErrors(nextErrors)) return;
@@ -134,6 +154,7 @@ export default function CheckoutPage() {
                 type="text"
                 value={form.fullName}
                 onChange={(event) => handleChange("fullName", event.target.value)}
+                onBlur={() => handleBlur("fullName")}
                 className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
               />
               {errors.fullName && <p className="mt-1 text-[11px] font-medium text-tomato">{errors.fullName}</p>}
@@ -147,8 +168,9 @@ export default function CheckoutPage() {
                 id="checkout-phone"
                 type="tel"
                 value={form.phone}
-                onChange={(event) => handleChange("phone", event.target.value)}
-                placeholder="01012345678"
+                onChange={(event) => handlePhoneChange(event.target.value)}
+                onBlur={() => handleBlur("phone")}
+                placeholder="010 1234 5678"
                 className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
               />
               {errors.phone && <p className="mt-1 text-[11px] font-medium text-tomato">{errors.phone}</p>}
