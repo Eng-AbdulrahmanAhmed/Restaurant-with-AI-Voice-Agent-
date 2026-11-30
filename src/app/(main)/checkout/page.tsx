@@ -24,7 +24,12 @@ const initialDeliveryInfo: DeliveryInfo = {
 
 export default function CheckoutPage() {
   const { user } = useAuth();
-  const { cart, totalItemCount, subtotal } = useCart();
+  const {
+    cart,
+    totalItemCount,
+    subtotal,
+    fulfillmentType,
+  } = useCart();
   const supabase = useMemo(() => createClient(), []);
 
   const [form, setForm] = useState<DeliveryInfo>(initialDeliveryInfo);
@@ -63,8 +68,21 @@ export default function CheckoutPage() {
   };
 
   const handleBlur = (field: keyof DeliveryInfo) => {
-    const normalizedForm = { ...form, phone: form.phone.replace(/\s/g, "") };
+    const normalizedForm = {
+      ...form,
+      phone: form.phone.replace(/\s/g, ""),
+    };
+
     const nextErrors = validateDeliveryInfo(normalizedForm);
+
+    if (fulfillmentType === "pickup") {
+      setErrors({
+        fullName: nextErrors.fullName,
+        phone: nextErrors.phone,
+      });
+      return;
+    }
+
     setErrors(nextErrors);
   };
 
@@ -82,15 +100,36 @@ export default function CheckoutPage() {
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const normalizedForm = { ...form, phone: form.phone.replace(/\s/g, "") };
-    const nextErrors = validateDeliveryInfo(normalizedForm);
+  event.preventDefault();
+
+  const normalizedForm = {
+    ...form,
+    phone: form.phone.replace(/\s/g, ""),
+  };
+
+  const nextErrors = validateDeliveryInfo(normalizedForm);
+
+  if (fulfillmentType === "pickup") {
+    const pickupErrors = {
+      fullName: nextErrors.fullName,
+      phone: nextErrors.phone,
+    };
+
+    setErrors(pickupErrors);
+
+    if (pickupErrors.fullName || pickupErrors.phone) {
+      return;
+    }
+  } else {
     setErrors(nextErrors);
 
-    if (hasDeliveryErrors(nextErrors)) return;
+    if (hasDeliveryErrors(nextErrors)) {
+      return;
+    }
+  }
 
-    setSaved(true);
-  };
+  setSaved(true);
+};
 
   if (cart.length === 0) {
     return (
@@ -123,7 +162,15 @@ export default function CheckoutPage() {
             Checkout
           </p>
           <h1 className="mt-1 font-display text-3xl font-black tracking-tight text-ink lg:text-4xl">
-            Delivery <span className="italic text-orange">Information</span>
+            {fulfillmentType === "pickup" ? (
+              <>
+                Pickup <span className="italic text-orange">Information</span>
+              </>
+            ) : (
+              <>
+                Delivery <span className="italic text-orange">Information</span>
+              </>
+            )}
           </h1>
           <p className="mt-1 text-xs leading-relaxed text-brown">
             Enter where your order should be delivered. This does not create an order yet.
@@ -172,37 +219,39 @@ export default function CheckoutPage() {
                 onBlur={() => handleBlur("phone")}
                 placeholder="010 1234 5678"
                 className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
-              />
+                />
               {errors.phone && <p className="mt-1 text-[11px] font-medium text-tomato">{errors.phone}</p>}
             </div>
+                {fulfillmentType === "delivery" && (
+                  <>
+                    <div>
+                      <label htmlFor="checkout-city" className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-brown">
+                        City *
+                      </label>
+                      <input
+                        id="checkout-city"
+                        type="text"
+                        value={form.city}
+                        onChange={(event) => handleChange("city", event.target.value)}
+                        className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
+                      />
+                      {errors.city && <p className="mt-1 text-[11px] font-medium text-tomato">{errors.city}</p>}
+                    </div>
 
-            <div>
-              <label htmlFor="checkout-city" className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-brown">
-                City *
-              </label>
-              <input
-                id="checkout-city"
-                type="text"
-                value={form.city}
-                onChange={(event) => handleChange("city", event.target.value)}
-                className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
-              />
-              {errors.city && <p className="mt-1 text-[11px] font-medium text-tomato">{errors.city}</p>}
-            </div>
+                    <div>
+                      <label htmlFor="checkout-area" className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-brown">
+                        Area / neighborhood *
+                      </label>
+                      <input
+                        id="checkout-area"
+                        type="text"
+                        value={form.area}
+                        onChange={(event) => handleChange("area", event.target.value)}
+                        className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
+                      />
+                      {errors.area && <p className="mt-1 text-[11px] font-medium text-tomato">{errors.area}</p>}
+                    </div>
 
-            <div>
-              <label htmlFor="checkout-area" className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-brown">
-                Area / neighborhood *
-              </label>
-              <input
-                id="checkout-area"
-                type="text"
-                value={form.area}
-                onChange={(event) => handleChange("area", event.target.value)}
-                className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
-              />
-              {errors.area && <p className="mt-1 text-[11px] font-medium text-tomato">{errors.area}</p>}
-            </div>
 
             <div>
               <label htmlFor="checkout-street" className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-brown">
@@ -214,7 +263,7 @@ export default function CheckoutPage() {
                 value={form.street}
                 onChange={(event) => handleChange("street", event.target.value)}
                 className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
-              />
+                />
               {errors.street && <p className="mt-1 text-[11px] font-medium text-tomato">{errors.street}</p>}
             </div>
 
@@ -228,7 +277,7 @@ export default function CheckoutPage() {
                 value={form.buildingNumber}
                 onChange={(event) => handleChange("buildingNumber", event.target.value)}
                 className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
-              />
+                />
               {errors.buildingNumber && <p className="mt-1 text-[11px] font-medium text-tomato">{errors.buildingNumber}</p>}
             </div>
 
@@ -242,7 +291,7 @@ export default function CheckoutPage() {
                 value={form.apartment ?? ""}
                 onChange={(event) => handleChange("apartment", event.target.value)}
                 className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
-              />
+                />
             </div>
 
             <div>
@@ -255,7 +304,7 @@ export default function CheckoutPage() {
                 value={form.landmark ?? ""}
                 onChange={(event) => handleChange("landmark", event.target.value)}
                 className="h-11 w-full rounded-full border border-ink/10 bg-cream px-4 text-sm text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/30"
-              />
+                />
             </div>
 
             <div className="sm:col-span-2">
@@ -269,8 +318,10 @@ export default function CheckoutPage() {
                 onChange={(event) => handleChange("deliveryInstructions", event.target.value)}
                 placeholder="Ring the bell, leave at reception, etc."
                 className="w-full resize-none rounded-2xl border border-ink/10 bg-cream p-3.5 text-xs font-medium text-ink outline-none transition placeholder:text-brown/50 focus:border-orange focus:bg-white focus:ring-2 focus:ring-orange/30"
-              />
+                />
             </div>
+                </>
+              )}
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-ink/10 pt-4">
@@ -286,13 +337,19 @@ export default function CheckoutPage() {
               className="inline-flex items-center gap-2 rounded-full bg-orange px-6 py-2.5 text-xs font-semibold text-cream shadow-[0_10px_24px_-8px_rgba(242,105,13,0.6)] transition-all hover:-translate-y-0.5 hover:bg-orange-deep"
             >
               <Check size={15} strokeWidth={2.5} />
-              Save delivery information
+              {fulfillmentType === "pickup"
+                ? "Save pickup information"
+                : "Save delivery information"}
             </button>
           </div>
 
           {saved && (
             <div className="rounded-2xl border border-lettuce/20 bg-lettuce/10 p-4 text-sm text-lettuce">
-              <p className="font-semibold">Delivery information saved for this checkout session.</p>
+              <p className="font-semibold">
+                {fulfillmentType === "pickup"
+                  ? "Pickup information saved."
+                  : "Delivery information saved."}
+              </p>
               <p className="mt-1 text-[11px] text-brown/70">
                 No order was created. Checkout is not available yet.
               </p>
@@ -303,7 +360,12 @@ export default function CheckoutPage() {
         <aside className="space-y-4">
           <div className="sticky top-24 rounded-[1.75rem] border border-ink/10 bg-white p-5 shadow-[0_14px_30px_-22px_rgba(36,23,8,0.35)]">
             <h2 className="font-display text-base font-bold text-ink">Order summary</h2>
-
+            <div className="mt-3 rounded-xl bg-cream p-3 text-xs font-semibold text-brown">
+              Order type:{" "}
+              <span className="font-bold text-ink">
+                {fulfillmentType === "pickup" ? "Pickup" : "Delivery"}
+              </span>
+            </div>
             <div className="mt-4 space-y-2 text-xs font-semibold text-brown">
               <div className="flex justify-between">
                 <span>Items</span>

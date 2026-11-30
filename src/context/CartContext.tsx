@@ -27,10 +27,18 @@ type CartState = {
   items: CartItem[];
   revision: number;
   acknowledgements: CartAcknowledgement[];
+  tableId: string | null;
+  fulfillmentType: "dine_in" | "pickup" | "delivery" ;
+  partySize:number;
 };
 
 type CartAction =
-  | { type: "HYDRATE"; payload: CartItem[] }
+  | { type: "HYDRATE"; payload: {
+      items: CartItem[];
+      fulfillmentType: CartState["fulfillmentType"];
+      tableId: string | null;
+      partySize: number;
+    }}
   | {
       type: "ADD";
       requestId: number;
@@ -61,7 +69,25 @@ type CartAction =
   | {
       type: "ACKNOWLEDGEMENTS_PROCESSED";
       requestIds: number[];
-    };
+    }
+  | {
+    type: "SET_FULFILLMENT" ;
+      payload : {
+        fulfillmentType : CartState["fulfillmentType"]
+      }
+    }
+  | {
+      type: "SET_TABLE" ;
+      payload : {
+        tableId : string | null
+      }
+    }
+  | {
+      type: "SET_PARTY_SIZE" ;
+      payload : {
+        partySize : number
+      }
+    }
 
 
 type PendingCartAction = {
@@ -112,14 +138,15 @@ function normalizeDelta(delta: number) {
   return Math.trunc(delta);
 }
 
-
-
 function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
     case "HYDRATE":
       return {
         ...state,
-        items: action.payload.filter(isCartItem),
+        items: action.payload.items.filter(isCartItem),
+        fulfillmentType: action.payload.fulfillmentType,
+        tableId: action.payload.tableId,
+        partySize: action.payload.partySize,
       };
 
     case "ACKNOWLEDGEMENTS_PROCESSED": {
@@ -205,6 +232,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
           };
 
       return {
+        ...state,
         items: nextItems,
         revision: state.revision + 1,
         acknowledgements: [
@@ -281,6 +309,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
             };
 
       return {
+        ...state,
         items: nextItems,
         revision: state.revision + 1,
         acknowledgements: [
@@ -331,6 +360,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       };
 
       return {
+        ...state,
         items: state.items.filter(
           (item) => item.id !== action.payload.id
         ),
@@ -374,6 +404,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       };
 
       return {
+        ...state,
         items: [],
         revision: state.revision + 1,
         acknowledgements: [
@@ -389,13 +420,39 @@ function cartReducer(state: CartState, action: CartAction): CartState {
         ],
       };
     }
-
+    case "SET_FULFILLMENT" : {
+      const {fulfillmentType } = action.payload
+      if(fulfillmentType !== "dine_in" ){
+        return {
+          ...state,
+          fulfillmentType,
+          tableId : null,
+          partySize: 2
+        }
+      }
+      return{
+        ...state,
+        fulfillmentType
+      }
+    }
+    case "SET_TABLE" : {
+      const {tableId} = action.payload
+      return{
+        ...state,
+        tableId
+      }
+    }
+    case "SET_PARTY_SIZE" : {
+      const {partySize} = action.payload
+      return{
+        ...state,
+        partySize
+      }
+    }
     default:
       return state;
   }
 }
-
-
 
 type CartContextValue = {
   cart: CartItem[];
@@ -403,8 +460,24 @@ type CartContextValue = {
   product: AddToCartInput["product"],
   quantity?: number,
   variantId?: string,
-  source?: CartEventSource
+  source?: CartEventSource,
 ) => Promise<CartActionResult>;
+
+fulfillmentType: CartState["fulfillmentType"];
+tableId: CartState["tableId"];
+partySize: CartState["partySize"];
+
+setFulfillmentType:(
+  type: CartState["fulfillmentType"]
+) => void ;
+
+setTableId : (
+  id: CartState["tableId"]
+) => void ;
+
+setPartySize : (
+  partySize :CartState["partySize"]
+) => void ;
 
 updateCartQty: (
   id: string,
@@ -431,6 +504,9 @@ const [state, dispatch] = useReducer(cartReducer, {
   items: [],
   revision: 0,
   acknowledgements: [],
+  tableId : null,
+  fulfillmentType: "dine_in",
+  partySize: 2
 });
   const [hydrated, setHydrated] = useState(false);
 
@@ -447,8 +523,20 @@ const [state, dispatch] = useReducer(cartReducer, {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            dispatch({ type: "HYDRATE", payload: parsed.filter(isCartItem) });
+          if(
+            parsed &&
+            typeof parsed === "object" &&
+            Array.isArray(parsed.items)
+          ) {
+            dispatch({
+              type: "HYDRATE",
+              payload: {
+                items: parsed.items.filter(isCartItem),
+                fulfillmentType: parsed.fulfillmentType,
+                tableId: parsed.tableId,
+                partySize: parsed.partySize,
+              },
+            });
           } else {
             window.localStorage.removeItem(STORAGE_KEY);
           }
@@ -466,21 +554,65 @@ const [state, dispatch] = useReducer(cartReducer, {
     if (!hydrated) return;
     try {
       const validItems = state.items.filter(isCartItem);
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(validItems));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        items: validItems,
+        fulfillmentType: state.fulfillmentType,
+        tableId: state.tableId,
+        partySize: state.partySize,
+      }));
     } catch {
       // Ignore quota/storage errors.
     }
-  }, [state.items, hydrated]);
+  }, [
+      state.items,
+      state.fulfillmentType,
+      state.tableId,
+      state.partySize,
+      hydrated
+    ]);
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== STORAGE_KEY) return;
       try {
-        const parsed = event.newValue ? JSON.parse(event.newValue) : [];
-        dispatch({ type: "HYDRATE", payload: Array.isArray(parsed) ? parsed.filter(isCartItem) : [] });
+        const parsed = event.newValue ? JSON.parse(event.newValue) : null;
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          Array.isArray(parsed.items)
+        ) {
+          dispatch({
+            type: "HYDRATE",
+            payload: {
+              items: parsed.items.filter(isCartItem),
+              fulfillmentType: parsed.fulfillmentType,
+              tableId: parsed.tableId,
+              partySize: parsed.partySize,
+            },
+          });
+        }
+        else {
+          dispatch({
+            type: "HYDRATE",
+            payload: {
+              items: [],
+              fulfillmentType: "dine_in",
+              tableId: null,
+              partySize: 2,
+            },
+          });
+        }
       } catch {
         window.localStorage.removeItem(STORAGE_KEY);
-        dispatch({ type: "HYDRATE", payload: [] });
+         dispatch({
+          type: "HYDRATE",
+          payload: {
+            items: [],
+            fulfillmentType: "dine_in",
+            tableId: null,
+            partySize: 2,
+          },
+        });
       }
     };
 
@@ -627,7 +759,35 @@ const clearCart = useCallback(
   },
   []
 );
+const setFulfillmentType = useCallback(
+  (type: CartState["fulfillmentType"]) => {
+    dispatch({
+      type: "SET_FULFILLMENT",
+      payload: { fulfillmentType: type },
+    });
+  },
+  []
+);
 
+const setTableId = useCallback(
+  (id: CartState["tableId"]) => {
+    dispatch({
+      type: "SET_TABLE",
+      payload: { tableId: id },
+    });
+  },
+  []
+);
+
+const setPartySize = useCallback(
+  (partySize: CartState["partySize"]) => {
+    dispatch({
+      type: "SET_PARTY_SIZE",
+      payload: { partySize },
+    });
+  },
+  []
+);
 
   /**
    * Turns committed cart changes into exactly one feedback event per real
@@ -713,11 +873,31 @@ useEffect(() => {
       updateCartQty,
       removeCartItem,
       clearCart,
+      setFulfillmentType,
+      setTableId,
+      setPartySize,
+      fulfillmentType: state.fulfillmentType,
+      tableId: state.tableId,
+      partySize: state.partySize,
       totalItemCount,
       subtotal,
       hydrated,
     }),
-    [state.items, addToCart, updateCartQty, removeCartItem, clearCart, totalItemCount, subtotal, hydrated]
+    [
+      state.items,
+      addToCart, 
+      updateCartQty, 
+      removeCartItem, 
+      clearCart, 
+      setFulfillmentType,
+      setTableId,
+      setPartySize,
+      state.partySize,
+      state.tableId,
+      state.fulfillmentType,
+      totalItemCount, 
+      subtotal, 
+      hydrated]
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

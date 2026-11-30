@@ -1,7 +1,10 @@
-import { AccessToken } from "livekit-server-sdk";
+import {
+  AccessToken,
+  RoomConfiguration,
+  RoomAgentDispatch,
+} from "livekit-server-sdk";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { RoomConfiguration, RoomAgentDispatch } from "@livekit/protocol";
 
 export const runtime = "nodejs";
 

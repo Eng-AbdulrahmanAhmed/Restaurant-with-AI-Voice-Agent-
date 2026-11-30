@@ -1,385 +1,464 @@
-﻿"use client";
+﻿
+"use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Armchair,
-  Calendar,
   Check,
-  Clock,
-  Phone,
-  Search,
+  ChevronRight,
   Users,
-  X,
+  Utensils,
+  DoorOpen,
+  CircleDot,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 
-type TableStatus = "available" | "reserved" | "seated" | "cleaning";
+type FloorId = "main" | "patio" | "bar" | "private";
+type TableStatus = "available" | "occupied";
+type TableShape = "round" | "square" | "rectangle";
 
-type Table = {
+type RestaurantTable = {
   id: string;
-  floor: string;
-  label: string;
-  capacity: number;
-  shape: "round" | "square" | "booth";
+  number: string;
+  floor: FloorId;
+  seats: number;
   status: TableStatus;
+  shape: TableShape;
   x: number;
   y: number;
-  party?: string | null;
-  seatedAt?: string | null;
 };
 
-const floors = ["Main", "Patio", "Bar", "Private"] as const;
-
-const tables: Table[] = [
-  { id: "t-1", floor: "Main", label: "T-1", capacity: 2, shape: "round", status: "available", x: 18, y: 22 },
-  { id: "t-2", floor: "Main", label: "T-2", capacity: 4, shape: "square", status: "seated", x: 42, y: 18, party: "Table 2", seatedAt: "12 min ago" },
-  { id: "t-3", floor: "Main", label: "T-3", capacity: 4, shape: "square", status: "available", x: 68, y: 22 },
-  { id: "t-4", floor: "Main", label: "T-4", capacity: 6, shape: "round", status: "reserved", x: 25, y: 55, party: "Marcus Thompson" },
-  { id: "t-5", floor: "Main", label: "T-5", capacity: 2, shape: "square", status: "cleaning", x: 50, y: 50 },
-  { id: "t-6", floor: "Main", label: "T-6", capacity: 4, shape: "booth", status: "available", x: 76, y: 55 },
-  { id: "t-7", floor: "Main", label: "T-7", capacity: 8, shape: "round", status: "available", x: 20, y: 82 },
-  { id: "t-8", floor: "Main", label: "T-8", capacity: 4, shape: "square", status: "seated", x: 46, y: 78, party: "Table 8", seatedAt: "6 min ago" },
-  { id: "t-9", floor: "Main", label: "T-9", capacity: 6, shape: "square", status: "available", x: 72, y: 82 },
-  { id: "p-1", floor: "Patio", label: "P-1", capacity: 4, shape: "round", status: "available", x: 25, y: 30 },
-  { id: "p-2", floor: "Patio", label: "P-2", capacity: 4, shape: "round", status: "available", x: 62, y: 30 },
-  { id: "p-3", floor: "Patio", label: "P-3", capacity: 6, shape: "square", status: "seated", x: 42, y: 68, party: "Patio 3", seatedAt: "15 min ago" },
-  { id: "p-4", floor: "Patio", label: "P-4", capacity: 2, shape: "booth", status: "cleaning", x: 78, y: 62 },
-  { id: "b-1", floor: "Bar", label: "B-1", capacity: 2, shape: "round", status: "available", x: 20, y: 42 },
-  { id: "b-2", floor: "Bar", label: "B-2", capacity: 2, shape: "round", status: "available", x: 45, y: 42 },
-  { id: "b-3", floor: "Bar", label: "B-3", capacity: 2, shape: "round", status: "seated", x: 70, y: 42, party: "Bar 3", seatedAt: "8 min ago" },
-  { id: "b-4", floor: "Bar", label: "B-4", capacity: 4, shape: "square", status: "reserved", x: 45, y: 72, party: "Omar Hassan" },
-  { id: "v-1", floor: "Private", label: "V-1", capacity: 8, shape: "round", status: "available", x: 30, y: 45 },
-  { id: "v-2", floor: "Private", label: "V-2", capacity: 10, shape: "round", status: "available", x: 70, y: 45 },
+const floors: {
+  id: FloorId;
+  label: string;
+  subtitle: string;
+}[] = [
+  { id: "main", label: "Main Hall", subtitle: "Main dining area" },
+  { id: "patio", label: "Patio", subtitle: "Outdoor seating" },
+  { id: "bar", label: "Bar", subtitle: "Counter seating" },
+  { id: "private", label: "Private", subtitle: "Private dining" },
 ];
 
-const statusStyles: Record<TableStatus, string> = {
-  available: "border-lettuce/40 bg-lettuce/10 text-lettuce hover:border-lettuce hover:bg-lettuce/20",
-  reserved: "border-gold/40 bg-gold/15 text-gold",
-  seated: "border-orange/40 bg-orange/10 text-orange-deep",
-  cleaning: "border-tomato/40 bg-tomato/10 text-tomato",
-};
+// Coordinates use a fixed 100 × 100 canvas.
+// Changing a table's position never changes its dimensions.
+const tables: RestaurantTable[] = [
+  // Main Hall
+  { id: "t-1", number: "01", floor: "main", seats: 2, status: "available", shape: "round", x: 18, y: 25 },
+  { id: "t-2", number: "02", floor: "main", seats: 4, status: "occupied", shape: "square", x: 49, y: 25 },
+  { id: "t-3", number: "03", floor: "main", seats: 4, status: "available", shape: "square", x: 80, y: 25 },
+  { id: "t-4", number: "04", floor: "main", seats: 2, status: "available", shape: "round", x: 18, y: 73 },
+  { id: "t-5", number: "05", floor: "main", seats: 6, status: "occupied", shape: "rectangle", x: 49, y: 73 },
+  { id: "t-6", number: "06", floor: "main", seats: 4, status: "available", shape: "square", x: 80, y: 73 },
+  { id: "t-7", number: "07", floor: "main", seats: 2, status: "available", shape: "round", x: 18, y: 49 },
+  { id: "t-8", number: "08", floor: "main", seats: 4, status: "occupied", shape: "square", x: 80, y: 49 },
+  { id: "t-9", number: "09", floor: "main", seats: 4, status: "available", shape: "square", x: 49, y: 49 },
 
-const statusLabels: Record<TableStatus, string> = {
-  available: "Available",
-  reserved: "Reserved",
-  seated: "Seated",
-  cleaning: "Cleaning",
-};
+  // Patio
+  { id: "p-1", number: "P1", floor: "patio", seats: 2, status: "available", shape: "round", x: 24, y: 27 },
+  { id: "p-2", number: "P2", floor: "patio", seats: 4, status: "occupied", shape: "square", x: 73, y: 27 },
+  { id: "p-3", number: "P3", floor: "patio", seats: 4, status: "available", shape: "square", x: 24, y: 73 },
+  { id: "p-4", number: "P4", floor: "patio", seats: 6, status: "available", shape: "rectangle", x: 73, y: 73 },
 
-const shapeClass: Record<Table["shape"], string> = {
-  round: "h-20 w-20 rounded-full",
-  square: "h-18 w-18 rounded-2xl",
-  booth: "h-14 w-28 rounded-2xl",
+  // Bar
+  { id: "b-1", number: "B1", floor: "bar", seats: 1, status: "available", shape: "round", x: 18, y: 30 },
+  { id: "b-2", number: "B2", floor: "bar", seats: 1, status: "occupied", shape: "round", x: 40, y: 30 },
+  { id: "b-3", number: "B3", floor: "bar", seats: 1, status: "available", shape: "round", x: 62, y: 30 },
+  { id: "b-4", number: "B4", floor: "bar", seats: 1, status: "available", shape: "round", x: 84, y: 30 },
+
+  // Private Dining
+  { id: "pr-1", number: "PR1", floor: "private", seats: 6, status: "available", shape: "rectangle", x: 28, y: 50 },
+  { id: "pr-2", number: "PR2", floor: "private", seats: 8, status: "occupied", shape: "rectangle", x: 72, y: 50 },
+];
+
+const TABLE_WIDTH = {
+  round: "w-[62px] h-[62px] rounded-full",
+  square: "w-[64px] h-[64px] rounded-xl",
+  rectangle: "w-[88px] h-[64px] rounded-xl",
 };
 
 export default function TableSelectionPage() {
-  const { cart, totalItemCount, subtotal } = useCart();
-  const [partySize, setPartySize] = useState(2);
-  const [selectedFloor, setSelectedFloor] = useState("Main");
-  const [floor, setFloor] = useState("Main");
-  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const router = useRouter();
 
-  const selectedTable = tables.find((table) => table.id === selectedTableId) ?? null;
+  const {
+    tableId,
+    partySize,
+    setTableId,
+    setPartySize,
+  } = useCart();
 
-  const visibleTables = useMemo(() => tables.filter((table) => table.floor === floor), [tables, floor]);
+  const initialFloor = tables.find((table) => table.id === tableId)?.floor;
 
-  const eligible = (table: Table) => table.status === "available" && table.capacity >= partySize;
+  const [activeFloor, setActiveFloor] = useState<FloorId>(
+    initialFloor ?? "main"
+  );
 
-  const phoneValid = /^01[0125]\d{8}$/.test(phone.replace(/[\s-]/g, ""));
+  const [guestCount, setGuestCount] = useState(partySize || 2);
 
-  const canConfirm = name.trim() !== "" && phoneValid && selectedTableId !== null;
+  const floorTables = useMemo(
+    () => tables.filter((table) => table.floor === activeFloor),
+    [activeFloor]
+  );
 
-  const handleConfirm = () => {
-    if (!canConfirm) return;
-    setSubmitted(true);
-  };
+  const selectedTable =
+    tables.find((table) => table.id === tableId) ?? null;
 
-  if (submitted && selectedTable) {
-    return (
-      <main className="mx-auto w-full max-w-3xl px-6 py-16">
-        <div className="rounded-[1.75rem] border border-ink/10 bg-white p-8 text-center shadow-[0_14px_30px_-22px_rgba(36,23,8,0.35)]">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-lettuce/10 text-lettuce">
-            <Check size={26} strokeWidth={2.5} />
-          </span>
-          <h1 className="mt-5 font-display text-3xl font-black tracking-tight text-ink">
-            Table Confirmed
-          </h1>
-          <p className="mt-2 text-sm text-brown">
-            Your dine-in table is reserved for your party.
-          </p>
-          <div className="mt-6 grid gap-3 text-left sm:grid-cols-2">
-            <div className="rounded-2xl border border-ink/10 bg-cream/50 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-brown/60">Table</p>
-              <p className="mt-1 font-display text-lg font-bold text-ink">{selectedTable.label}</p>
-            </div>
-            <div className="rounded-2xl border border-ink/10 bg-cream/50 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-brown/60">Party Size</p>
-              <p className="mt-1 font-display text-lg font-bold text-ink">{partySize} guests</p>
-            </div>
-            <div className="rounded-2xl border border-ink/10 bg-cream/50 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-brown/60">Name</p>
-              <p className="mt-1 font-display text-lg font-bold text-ink">{name}</p>
-            </div>
-            <div className="rounded-2xl border border-ink/10 bg-cream/50 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-brown/60">Phone</p>
-              <p className="mt-1 font-display text-lg font-bold text-ink">{phone}</p>
-            </div>
-          </div>
-          {cart.length > 0 && (
-            <div className="mt-6 rounded-2xl border border-ink/10 bg-cream/50 p-4 text-left">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-brown/60">Order tray</p>
-              <ul className="mt-2 space-y-1">
-                {cart.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between text-xs text-brown">
-                    <span>{item.quantity}x {item.name}{item.variantName ? ` (${item.variantName})` : ""}</span>
-                    <span className="font-semibold text-ink">EGP {(item.price * item.quantity).toFixed(2)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 border-t border-ink/10 pt-2 text-xs font-semibold text-ink">
-                Subtotal: EGP {subtotal.toFixed(2)}
-              </p>
-            </div>
-          )}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/menu"
-              className="rounded-full bg-orange px-6 py-3 text-sm font-semibold text-cream transition hover:bg-orange-deep"
-            >
-              Back to menu
-            </Link>
-          </div>
-        </div>
-      </main>
-    );
+  const availableCount = floorTables.filter(
+    (table) =>
+      table.status === "available" &&
+      table.seats >= guestCount
+  ).length;
+
+  function chooseTable(table: RestaurantTable) {
+    if (table.status !== "available") return;
+    if (table.seats < guestCount) return;
+
+    setTableId(table.id);
+  }
+
+  function handleGuestCountChange(value: number) {
+    setGuestCount(value);
+    setPartySize(value);
+
+    if (selectedTable && selectedTable.seats < value) {
+      setTableId(null);
+    }
+  }
+
+  function continueToCheckout() {
+    if (!selectedTable) return;
+    if (selectedTable.status !== "available") return;
+    if (selectedTable.seats < guestCount) return;
+
+    setPartySize(guestCount);
+    router.push("/checkout");
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-6 py-16">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-orange-deep">
-            <Calendar size={13} strokeWidth={2.5} />
-            Dine In
-          </p>
-          <h1 className="mt-1 font-display text-3xl font-black tracking-tight text-ink lg:text-4xl">
-            Choose your <span className="italic text-orange">table</span>
-          </h1>
-          <p className="mt-1 text-xs leading-relaxed text-brown/80">
-            Choose a party size and pick an available table.
-          </p>
-        </div>
-        <Link
-          href="/menu"
-          className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-white px-5 py-2.5 text-xs font-semibold text-ink transition hover:border-orange hover:text-orange"
-        >
-          Back to menu
-        </Link>
-      </div>
+    <main className="min-h-screen bg-[#f7f2e8] text-[#241708]">
+      <div className="mx-auto max-w-[1500px] px-4 py-8 sm:px-7 lg:px-10">
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-brown">
-              <Users size={14} strokeWidth={2.5} />
-              Party size
+        {/* HEADER */}
+        <header className="mb-9 flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div>
+            <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-[#e56a19]">
+              <Utensils size={14} />
+              BurgerHouse / Dine In
+            </div>
+
+            <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
+              Choose your table
+            </h1>
+
+            <p className="mt-2 text-sm text-[#817564]">
+              Select your preferred dining area and seating.
+            </p>
+          </div>
+
+          {/* PARTY SIZE */}
+          <div className="flex items-center gap-4 rounded-2xl border border-[#e8dece] bg-white px-5 py-4 shadow-sm">
+            <div className="grid size-11 place-items-center rounded-xl bg-[#fff0df] text-[#e56a19]">
+              <Users size={20} />
+            </div>
+
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#9b8c77]">
+                Party size
+              </p>
+
               <select
-                value={partySize}
-                onChange={(event) => setPartySize(Number(event.target.value))}
-                className="h-10 rounded-full border border-ink/12 bg-white px-3 text-xs font-semibold text-ink outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/25"
+                aria-label="Party size"
+                value={guestCount}
+                onChange={(event) =>
+                  handleGuestCountChange(Number(event.target.value))
+                }
+                className="mt-1 min-w-[125px] bg-transparent text-sm font-bold outline-none"
               >
-                {Array.from({ length: 10 }, (_, index) => index + 1).map((size) => (
-                  <option key={size} value={size}>
-                    {size} {size === 1 ? "guest" : "guests"}
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (
+                  <option key={count} value={count}>
+                    {count} {count === 1 ? "Guest" : "Guests"}
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
+          </div>
+        </header>
 
-            <div className="flex flex-wrap gap-2">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+
+          {/* FLOOR PLAN */}
+          <section className="min-w-0">
+
+            {/* FLOOR TABS */}
+            <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {floors.map((floor) => {
-                const active = floor === selectedFloor;
-                return (
-                  <button
-                    key={floor}
-                    type="button"
-                    onClick={() => setSelectedFloor(floor)}
-                    className={
-                      "rounded-full border px-4 py-2 text-[11px] font-bold transition-all duration-200 " +
-                      (active
-                        ? "border-ink bg-ink text-cream shadow-[0_8px_18px_-8px_rgba(36,23,8,0.6)]"
-                        : "border-ink/12 bg-white text-brown hover:border-orange hover:text-orange")
-                    }
-                  >
-                    {floor}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="relative h-[420px] w-full overflow-hidden rounded-[2rem] border border-ink/10 bg-white shadow-xl">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(36,23,8,0.09)_1px,transparent_0)] [background-size:28px_28px]"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(36,23,8,0.08)_100%)]"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-ink/8"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-ink/8"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute left-6 top-6 rounded-full bg-white/70 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-brown/70 shadow-sm backdrop-blur-sm"
-            >
-              {selectedFloor} floor
-            </div>
-
-            {tables
-              .filter((table) => table.floor === selectedFloor)
-              .map((table) => {
-                const tooSmall = table.capacity < partySize;
-                const unavailable = table.status !== "available";
-                const disabled = tooSmall || unavailable;
-                const selected = table.id === selectedTableId;
-                const statusStyle = unavailable
-                  ? "border-tomato/40 bg-tomato/10 text-tomato"
-                  : "border-lettuce/40 bg-lettuce/10 text-lettuce hover:border-lettuce hover:bg-lettuce/20";
+                const active = activeFloor === floor.id;
 
                 return (
                   <button
-                    key={table.id}
+                    key={floor.id}
                     type="button"
-                    disabled={disabled}
-                    onClick={() => !disabled && setSelectedTableId(table.id)}
-                    aria-selected={selected}
-                    className={`absolute flex flex-col items-center justify-center gap-0.5 border text-[11px] font-bold transition-all duration-200 ${
-                      selected
-                        ? "h-22 w-22 rounded-full border-ink bg-ink text-cream shadow-[0_12px_28px_-12px_rgba(36,23,8,0.7)] ring-4 ring-orange/30"
-                        : tooSmall || unavailable
-                          ? "h-16 w-16 rounded-full border-ink/10 bg-cream-deep text-brown/40 opacity-40 grayscale"
-                          : table.shape === "round"
-                            ? "h-22 w-22 rounded-full border-lettuce/40 bg-lettuce/10 text-lettuce shadow-[0_14px_28px_-12px_rgba(36,23,8,0.45)] hover:-translate-y-1 hover:scale-105 hover:border-lettuce hover:bg-lettuce/20"
-                            : table.shape === "square"
-                              ? "h-20 w-20 rounded-2xl border-lettuce/40 bg-lettuce/10 text-lettuce shadow-[0_14px_28px_-12px_rgba(36,23,8,0.45)] hover:-translate-y-1 hover:scale-105 hover:border-lettuce hover:bg-lettuce/20"
-                              : "h-15 w-34 rounded-2xl border-lettuce/40 bg-lettuce/10 text-lettuce shadow-[0_14px_28px_-12px_rgba(36,23,8,0.45)] hover:-translate-y-1 hover:scale-105 hover:border-lettuce hover:bg-lettuce/20"
+                    onClick={() => setActiveFloor(floor.id)}
+                    className={`rounded-2xl border p-4 text-left transition-colors ${
+                      active
+                        ? "border-[#241708] bg-[#241708] text-white"
+                        : "border-[#e8dece] bg-white text-[#514332] hover:border-[#d9c4a5]"
                     }`}
-                    style={{
-                      left: `${table.x}%`,
-                      top: `${table.y}%`,
-                      transform: "translate(-50%, -50%)",
-                    }}
-                    aria-label={`${table.label}, ${table.capacity} seats, ${table.status}`}
                   >
-                    <span className="text-xs font-extrabold">{table.label}</span>
-                    <span className="text-[9px] font-semibold">{table.capacity}</span>
+                    <p className="text-sm font-bold">
+                      {floor.label}
+                    </p>
+
+                    <p className={`mt-1 text-[11px] ${
+                      active ? "text-white/60" : "text-[#9b8c77]"
+                    }`}>
+                      {floor.subtitle}
+                    </p>
                   </button>
                 );
               })}
-          </div>
+            </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 text-[10px] font-semibold text-brown/70 sm:grid-cols-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-lettuce/30 bg-lettuce/10 px-2.5 py-1">
-              <span className="h-2 w-2 rounded-full bg-lettuce" /> Available
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/15 px-2.5 py-1">
-              <span className="h-2 w-2 rounded-full bg-gold" /> Reserved
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-orange/30 bg-orange/10 px-2.5 py-1">
-              <span className="h-2 w-2 rounded-full bg-orange" /> Seated
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-tomato/30 bg-tomato/10 px-2.5 py-1">
-              <span className="h-2 w-2 rounded-full bg-tomato" /> Cleaning
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-cream-deep px-2.5 py-1">
-              <span className="h-2 w-2 rounded-full bg-brown/30" /> Too small / unavailable
-            </span>
-          </div>
-        </div>
+            {/* CANVAS CARD */}
+            <div className="overflow-hidden rounded-[28px] border border-[#e4d7c2] bg-white shadow-[0_15px_50px_rgba(54,38,18,0.06)]">
 
-        <aside className="space-y-4">
-          <div className="sticky top-24 rounded-[2.25rem] border border-ink/10 bg-white p-5 shadow-[0_24px_50px_-28px_rgba(36,23,8,0.4)]">
-            <h2 className="font-display text-base font-bold text-ink">Reservation details</h2>
+              {/* CANVAS HEADER */}
+              <div className="flex flex-col justify-between gap-4 border-b border-[#eee5d8] px-5 py-5 sm:flex-row sm:items-center sm:px-7">
+                <div>
+                  <h2 className="text-lg font-bold">
+                    {floors.find((floor) => floor.id === activeFloor)?.label}
+                  </h2>
 
-            <div className="mt-4 space-y-3">
-              <label className="block">
-                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-brown">Name</span>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Full name"
-                  className="h-11 w-full rounded-2xl border border-ink/12 bg-white px-4 text-sm font-medium text-ink placeholder:text-brown/55 outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/25"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-brown">Phone</span>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="01012345678"
-                  className="h-11 w-full rounded-2xl border border-ink/12 bg-white px-4 text-sm font-medium text-ink placeholder:text-brown/55 outline-none transition focus:border-orange focus:ring-2 focus:ring-orange/25"
-                />
-                {phone && !/^01[0125]\d{8}$/.test(phone.replace(/[\s-]/g, "")) && (
-                  <p className="mt-1 text-[11px] font-medium text-tomato">Enter a valid Egyptian mobile number.</p>
-                )}
-              </label>
-              <div className="rounded-[1.5rem] border border-ink/10 bg-cream/60 p-3 text-xs text-brown">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-brown/60">Selected table</p>
-                <p className="mt-1 font-display text-base font-bold text-ink">
-                  {selectedTable ? `${selectedTable.label} · ${selectedTable.capacity} seats` : "No table selected yet"}
+                  <p className="mt-1 text-xs text-[#93836e]">
+                    {availableCount} suitable tables available
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#756954]">
+                  <span className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full bg-[#4d9666]" />
+                    Available
+                  </span>
+
+                  <span className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full bg-[#a99f91]" />
+                    Occupied
+                  </span>
+
+                  <span className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full border-2 border-[#e56a19] bg-white" />
+                    Selected
+                  </span>
+                </div>
+              </div>
+
+              {/* FIXED FLOOR CANVAS */}
+              <div className="p-3 sm:p-4">
+                <div className="relative aspect-[16/9] w-full max-h-[480px] overflow-hidden rounded-2xl border border-[#e7ddce] bg-[#f5f0e6]">
+
+                  {/* FLOOR GRID */}
+                  <div
+                    className="absolute inset-0 opacity-50"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(#e4d9c8 1px, transparent 1px), linear-gradient(90deg, #e4d9c8 1px, transparent 1px)",
+                      backgroundSize: "30px 30px",
+                    }}
+                  />
+
+                  {/* ENTRANCE */}
+                  <div className="absolute left-1/2 top-3 z-0 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-[#e4d7c2] bg-white px-4 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#a08d73]">
+                    <DoorOpen size={13} />
+                    Entrance
+                  </div>
+
+                  {/* MAIN HALL DECOR */}
+                  {activeFloor === "main" && (
+                    <>
+                      <div className="absolute left-[3%] top-[38%] h-[25%] w-[6%] rounded-xl border border-[#e4d7c2] bg-[#ebe1d1]" />
+                      <div className="absolute right-[3%] top-[38%] h-[25%] w-[6%] rounded-xl border border-[#e4d7c2] bg-[#ebe1d1]" />
+
+                      <div className="absolute left-1/2 top-[13%] h-[74%] -translate-x-1/2 border-l border-dashed border-[#d7c8b2]" />
+                    </>
+                  )}
+
+                  {/* PATIO DECOR */}
+                  {activeFloor === "patio" && (
+                    <>
+                      <div className="absolute inset-x-[8%] top-1/2 border-t-2 border-dashed border-[#cbb899]" />
+                      <div className="absolute bottom-[8%] left-[8%] size-8 rounded-full border border-[#d9c7a8] bg-[#eee4d2]" />
+                      <div className="absolute bottom-[8%] right-[8%] size-8 rounded-full border border-[#d9c7a8] bg-[#eee4d2]" />
+                    </>
+                  )}
+
+                  {/* BAR COUNTER */}
+                  {activeFloor === "bar" && (
+                    <div className="absolute left-[8%] right-[8%] top-[58%] h-[18%] rounded-2xl border border-[#c9ad85] bg-[#e6d0ad] shadow-sm">
+                      <div className="absolute inset-0 grid place-items-center text-xs font-bold uppercase tracking-[0.25em] text-[#96794f]">
+                        Bar Counter
+                      </div>
+                    </div>
+                  )}
+
+                  {/* PRIVATE ROOM */}
+                  {activeFloor === "private" && (
+                    <div className="absolute inset-[8%] rounded-3xl border-2 border-dashed border-[#d4c3a8]">
+                      <span className="absolute left-4 top-4 text-[10px] font-bold uppercase tracking-widest text-[#b09c7d]">
+                        Private Dining Room
+                      </span>
+                    </div>
+                  )}
+
+                  {/* TABLES */}
+                  {floorTables.map((table) => {
+                    const selected = table.id === tableId;
+                    const occupied = table.status === "occupied";
+                    const tooSmall = table.seats < guestCount;
+                    const disabled = occupied || tooSmall;
+
+                    return (
+                      <button
+                        key={table.id}
+                        type="button"
+                        aria-pressed={selected}
+                        aria-label={`Table ${table.number}, ${table.seats} seats, ${occupied ? "occupied" : "available"}`}
+                        disabled={disabled}
+                        onClick={() => chooseTable(table)}
+                        style={{
+                          left: `${table.x}%`,
+                          top: `${table.y}%`,
+                        }}
+                        className={`absolute z-[1] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1 border-2 transition-colors duration-150 ${TABLE_WIDTH[table.shape]} ${
+                          selected
+                            ? "z-10 border-[#e56a19] bg-[#fff0df] text-[#b9510c] shadow-[0_0_0_5px_rgba(229,106,25,0.15)]"
+                            : occupied
+                              ? "cursor-not-allowed border-[#c8beb0] bg-[#e3ddd4] text-[#93897c]"
+                              : tooSmall
+                                ? "cursor-not-allowed border-[#ddd3c5] bg-[#eee8df] text-[#aaa092] opacity-60"
+                                : "border-[#a6c5a9] bg-[#e8f2e8] text-[#39744a] hover:border-[#e56a19] hover:bg-[#fff0df]"
+                        }`}
+                      >
+                        <span className="text-sm font-black">
+                          {table.number}
+                        </span>
+
+                        <span className="flex items-center gap-1 text-[10px] font-semibold opacity-80">
+                          <Users size={11} />
+                          {table.seats}
+                        </span>
+
+                        {selected && (
+                          <span className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-[#e56a19] text-white shadow">
+                            <Check size={12} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                  {/* FIXED CANVAS LABEL */}
+                  <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-lg border border-[#e5d9c7] bg-white/90 px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-[#a08e75]">
+                    <CircleDot size={11} />
+                    Floor plan
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-[#eee5d8] px-5 py-4 text-[11px] text-[#9a8b76] sm:px-7">
+                Select an available table. Table sizes and floor-plan dimensions remain fixed.
+              </div>
+            </div>
+          </section>
+
+          {/* SELECTION SUMMARY */}
+          <aside className="rounded-[28px] border border-[#e8dece] bg-white p-6 shadow-[0_15px_50px_rgba(54,38,18,0.05)] xl:sticky xl:top-6">
+
+            <div className="mb-7 flex items-center gap-3">
+              <div className="grid size-12 place-items-center rounded-2xl bg-[#fff0df] text-[#e56a19]">
+                <Armchair size={22} />
+              </div>
+
+              <div>
+                <h2 className="font-bold">Your seating</h2>
+                <p className="mt-1 text-xs text-[#988974]">
+                  Dining selection
                 </p>
               </div>
             </div>
 
-            <div className="mt-4 space-y-2 border-t border-ink/10 pt-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-brown/60">Pre-order (optional)</p>
-              {cart.length === 0 ? (
-                <p className="text-[11px] text-brown/60">Add items from the menu to pre-order them.</p>
-              ) : (
-                <ul className="space-y-1">
-                  {cart.map((item) => (
-                    <li key={item.id} className="flex items-center justify-between text-xs text-brown">
-                      <span className="min-w-0 truncate">{item.quantity}x {item.name}</span>
-                      <span className="font-semibold text-ink">EGP {(item.price * item.quantity).toFixed(2)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="border-t border-ink/10 pt-2 text-xs font-semibold text-ink">
-                Subtotal: EGP {subtotal.toFixed(2)}
-              </p>
+            {/* PARTY SIZE */}
+            <div className="flex items-center justify-between border-b border-[#eee7dd] pb-4">
+              <span className="text-sm text-[#8c806f]">
+                Party size
+              </span>
+
+              <span className="text-sm font-bold">
+                {guestCount} {guestCount === 1 ? "Guest" : "Guests"}
+              </span>
             </div>
 
+            {/* DINING AREA */}
+            <div className="flex items-center justify-between border-b border-[#eee7dd] py-4">
+              <span className="text-sm text-[#8c806f]">
+                Dining area
+              </span>
+
+              <span className="text-sm font-bold">
+                {selectedTable
+                  ? floors.find((floor) => floor.id === selectedTable.floor)?.label
+                  : "Not selected"}
+              </span>
+            </div>
+
+            {/* SELECTED TABLE */}
+            <div className="mt-5 rounded-2xl bg-[#f8f4ec] p-5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a18f75]">
+                Selected table
+              </p>
+
+              {selectedTable ? (
+                <div className="mt-3 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-2xl font-black">
+                      Table {selectedTable.number}
+                    </h3>
+
+                    <p className="mt-1 text-xs text-[#8c806f]">
+                      Capacity: {selectedTable.seats} guests
+                    </p>
+                  </div>
+
+                  <div className="grid size-11 place-items-center rounded-xl bg-[#e5f0e5] text-[#39744a]">
+                    <Check size={20} />
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-3 text-sm leading-relaxed text-[#8c806f]">
+                  Choose an available table from the floor plan to continue.
+                </p>
+              )}
+            </div>
+
+            {/* BUTTON */}
             <button
               type="button"
-              onClick={handleConfirm}
-              disabled={!canConfirm}
-              className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-orange text-xs font-extrabold uppercase tracking-wider text-cream shadow-[0_8px_20px_-10px_rgba(242,105,13,0.55)] transition-all hover:bg-orange-deep hover:shadow-[0_12px_24px_-10px_rgba(242,105,13,0.65)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={continueToCheckout}
+              disabled={
+                !selectedTable ||
+                selectedTable.status !== "available" ||
+                selectedTable.seats < guestCount
+              }
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#f2690d] px-5 py-4 text-sm font-bold text-white transition-colors hover:bg-[#d95c0b] disabled:cursor-not-allowed disabled:bg-[#d8cfc1]"
             >
-              <Check size={15} />
-              Confirm Reservation
+              Continue to checkout
+              <ChevronRight size={17} />
             </button>
 
-            {!canConfirm && (
-              <p className="mt-2 text-center text-[11px] text-brown/60">
-                Enter name, phone, and select an available table.
-              </p>
-            )}
-          </div>
-        </aside>
+            <p className="mt-4 text-center text-[10px] leading-relaxed text-[#a29583]">
+              Your table and party size are saved with your cart.
+            </p>
+          </aside>
+        </div>
       </div>
     </main>
   );

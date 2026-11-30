@@ -140,7 +140,7 @@ export default function CustomerMenuPage() {
   const [activeCategory, setActiveCategory] = useState<string>("All Items");
   const [searchQuery, setSearchQuery] = useState("");
   const [dietaryFilter, setDietaryFilter] = useState<"all" | "popular" | "spicy">("all");
-  const [orderType, setOrderType] = useState<"dine-in" | "takeout">("dine-in");
+  // const [orderType, setOrderType] = useState<"dine-in" | "takeout">("dine-in");
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
 
@@ -154,7 +154,17 @@ export default function CustomerMenuPage() {
   const [trayOpen, setTrayOpen] = useState(false);
 
   // Cart State
-  const { cart, addToCart, updateCartQty, removeCartItem, clearCart, totalItemCount, subtotal } = useCart();
+  const {
+  cart,
+  addToCart,
+  updateCartQty,
+  removeCartItem,
+  clearCart,
+  totalItemCount,
+  subtotal,
+  fulfillmentType,
+  setFulfillmentType,
+} = useCart();
   const grandTotal = subtotal > 0 ? subtotal : 0;
   const router = useRouter();
 
@@ -1051,126 +1061,137 @@ export default function CustomerMenuPage() {
           >
             <div className="p-5">
                 {/* Header + order type toggle */}
-                <div className="flex items-center justify-between border-b border-ink/10 pb-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-bold text-cream">
-                      <AnimatedCount value={totalItemCount} />
-                    </span>
-                    <h3 className="font-display text-base font-bold text-ink">
-                      Your Order Tray
-                    </h3>
-                  </div>
+                      
+      <div className="p-5">
+        {/* Header + fulfillment selector */}
+        <div className="flex items-center justify-between gap-2 border-b border-ink/10 pb-3.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-cream">
+              <AnimatedCount value={totalItemCount} />
+            </span>
+            <h3 className="whitespace-nowrap font-display text-base font-bold text-ink">
+              Your Order Tray
+            </h3>
+          </div>
 
-                  <div className="flex rounded-full border border-ink/10 bg-cream p-0.5 text-[11px] font-bold">
-                    <button
-                      onClick={() => setOrderType("dine-in")}
-                      className={`rounded-full px-2.5 py-1 transition ${
-                        orderType === "dine-in"
-                          ? "bg-ink text-cream shadow-sm"
-                          : "text-brown"
-                      }`}
-                    >
-                      Dine In
-                    </button>
-                    <button
-                      onClick={() => setOrderType("takeout")}
-                      className={`rounded-full px-2.5 py-1 transition ${
-                        orderType === "takeout"
-                          ? "bg-ink text-cream shadow-sm"
-                          : "text-brown"
-                      }`}
-                    >
-                      Takeout
-                    </button>
-                  </div>
+          <div className="flex shrink-0 rounded-full border border-ink/10 bg-cream p-0.5 text-[10px] font-bold">
+            <button
+              type="button"
+              onClick={() => setFulfillmentType("dine_in")}
+              className={`rounded-full px-2 py-1 transition ${
+                fulfillmentType === "dine_in"
+                  ? "bg-ink text-cream shadow-sm"
+                  : "text-brown"
+              }`}
+            >
+              Dine In
+            </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setTrayOpen(false)}
-                    aria-label="Close order tray"
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-brown/60 transition hover:bg-cream hover:text-ink"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
+            <button
+              type="button"
+              onClick={() => setFulfillmentType("pickup")}
+              className={`rounded-full px-2 py-1 transition ${
+                fulfillmentType === "pickup"
+                  ? "bg-ink text-cream shadow-sm"
+                  : "text-brown"
+              }`}
+            >
+              Pickup
+            </button>
 
-                {/* Items list */}
-                <CartRowList
-                  items={cart}
-                  variant="tray"
-                  onIncrease={(id) => updateCartQty(id, 1)}
-                  onDecrease={(id) => updateCartQty(id, -1)}
-                  onRemove={(id) => removeCartItem(id)}
-                  className="my-3.5 max-h-56 space-y-2.5 overflow-y-auto pr-1"
-                  emptyState={
-                    <EmptyTrayState
-                      title="Tray is hungry!"
-                      description="Add items via the menu or open GrillBot below."
-                    />
-                  }
-                />
+            <button
+              type="button"
+              onClick={() => setFulfillmentType("delivery")}
+              className={`rounded-full px-2 py-1 transition ${
+                fulfillmentType === "delivery"
+                  ? "bg-ink text-cream shadow-sm"
+                  : "text-brown"
+              }`}
+            >
+              Delivery
+            </button>
+          </div>
 
-                {/* Billing breakdown */}
-                <div className="space-y-1.5 border-t border-ink/10 pt-3 text-xs font-semibold text-brown">
-                  {/* Subtotal hidden while tax is disabled because it equals the total.
-                  <div className="flex justify-between">
-                    <span>Subtotal</span>
-                    <span className="text-ink">EGP {subtotal.toFixed(2)}</span>
-                  </div>
-                  */}
-                  {/* Tax temporarily disabled so the app does not charge it.
-                  <div className="flex justify-between">
-                    <span>Estimated Tax (8.25%)</span>
-                    <span className="text-ink">EGP {tax.toFixed(2)}</span>
-                  </div>
-                  */}
-                  {/* The total no longer needs its own top border while subtotal is hidden. */}
-                  <div className="flex items-baseline justify-between text-sm font-bold text-ink">
-                    <span>Total Due</span>
-                    <span className="font-display text-2xl font-bold text-orange">
-                      <PriceText value={grandTotal} interpolate />
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between gap-2.5">
-                  <Link
-                    href="/cart"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-white px-4 py-2 text-xs font-semibold text-ink transition hover:border-orange hover:text-orange"
-                  >
-                    View cart
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => clearCart()}
-                    disabled={cart.length === 0}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-white px-4 py-2 text-xs font-bold text-brown transition hover:border-tomato hover:text-tomato disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <X size={13} strokeWidth={2.5} />
-                    Clear tray
-                  </button>
-                </div>
-
-                {/* Checkout CTA */}
-                <button
-                  type="button"
-                  disabled={cart.length === 0}
-                  onClick={() => {
-                    if (orderType === "dine-in") {
-                      router.push("/table-selection");
-                    } else {
-                      router.push("/checkout");
-                    }
-                  }}
-                  className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-orange text-xs font-extrabold uppercase tracking-wider text-cream shadow-[0_10px_24px_-8px_rgba(242,105,13,0.6)] transition-all hover:-translate-y-0.5 hover:bg-orange-deep hover:shadow-[0_14px_28px_-8px_rgba(242,105,13,0.7)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange motion-reduce:hover:translate-y-0 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 active:translate-y-0"
-                >
-                  {orderType === "dine-in" ? "Choose table" : "Proceed to checkout"}
-                  <ArrowRight size={15} />
-                </button>
-              </div>
-            </div>
+          <button
+            type="button"
+            onClick={() => setTrayOpen(false)}
+            aria-label="Close order tray"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-brown/60 transition hover:bg-cream hover:text-ink"
+          >
+            <X size={14} />
+          </button>
         </div>
+
+        {/* Items list */}
+        <CartRowList
+          items={cart}
+          variant="tray"
+          onIncrease={(id) => updateCartQty(id, 1)}
+          onDecrease={(id) => updateCartQty(id, -1)}
+          onRemove={(id) => removeCartItem(id)}
+          className="my-3.5 max-h-56 space-y-2.5 overflow-y-auto pr-1"
+          emptyState={
+            <EmptyTrayState
+              title="Tray is hungry!"
+              description="Add items via the menu or open GrillBot below."
+            />
+          }
+        />
+
+        {/* Billing breakdown */}
+        <div className="space-y-1.5 border-t border-ink/10 pt-3 text-xs font-semibold text-brown">
+          <div className="flex items-baseline justify-between text-sm font-bold text-ink">
+            <span>Total Due</span>
+            <span className="font-display text-2xl font-bold text-orange">
+              <PriceText value={grandTotal} interpolate />
+            </span>
+          </div>
+        </div>
+
+        {/* Cart actions */}
+        <div className="mt-4 flex items-center justify-between gap-2.5">
+          <Link
+            href="/cart"
+            className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-white px-4 py-2 text-xs font-semibold text-ink transition hover:border-orange hover:text-orange"
+          >
+            View cart
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => clearCart()}
+            disabled={cart.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-white px-4 py-2 text-xs font-bold text-brown transition hover:border-tomato hover:text-tomato disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <X size={13} strokeWidth={2.5} />
+            Clear tray
+          </button>
+        </div>
+
+        {/* Checkout CTA */}
+        <button
+          type="button"
+          disabled={cart.length === 0}
+          onClick={() => {
+            if (fulfillmentType === "dine_in") {
+              router.push("/table-selection");
+            } else {
+              router.push("/checkout");
+            }
+          }}
+          className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-orange text-xs font-extrabold uppercase tracking-wider text-cream shadow-[0_10px_24px_-8px_rgba(242,105,13,0.6)] transition-all hover:-translate-y-0.5 hover:bg-orange-deep hover:shadow-[0_14px_28px_-8px_rgba(242,105,13,0.7)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange motion-reduce:hover:translate-y-0 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 active:translate-y-0"
+        >
+          {fulfillmentType === "dine_in"
+            ? "Choose table"
+            : "Proceed to checkout"}
+          <ArrowRight size={15} />
+        </button>
       </div>
+      </div>
+      </div>
+      </div>
+      </div>
+
 
       {/* =====================================================================
           SECTION 6 â€” FLOATING AI CONSOLE (popup on the right)
