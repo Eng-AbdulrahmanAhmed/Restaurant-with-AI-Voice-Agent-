@@ -93,8 +93,6 @@ export default function TableSelectionPage() {
     initialFloor ?? "main"
   );
 
-  const [guestCount, setGuestCount] = useState(partySize || 2);
-
   const floorTables = useMemo(
     () => tables.filter((table) => table.floor === activeFloor),
     [activeFloor]
@@ -106,18 +104,17 @@ export default function TableSelectionPage() {
   const availableCount = floorTables.filter(
     (table) =>
       table.status === "available" &&
-      table.seats >= guestCount
+      table.seats >= partySize
   ).length;
 
   function chooseTable(table: RestaurantTable) {
     if (table.status !== "available") return;
-    if (table.seats < guestCount) return;
+    if (table.seats < partySize) return;
 
     setTableId(table.id);
   }
 
   function handleGuestCountChange(value: number) {
-    setGuestCount(value);
     setPartySize(value);
 
     if (selectedTable && selectedTable.seats < value) {
@@ -128,9 +125,8 @@ export default function TableSelectionPage() {
   function continueToCheckout() {
     if (!selectedTable) return;
     if (selectedTable.status !== "available") return;
-    if (selectedTable.seats < guestCount) return;
+    if (selectedTable.seats < partySize) return;
 
-    setPartySize(guestCount);
     router.push("/checkout");
   }
 
@@ -168,7 +164,7 @@ export default function TableSelectionPage() {
 
               <select
                 aria-label="Party size"
-                value={guestCount}
+                value={partySize}
                 onChange={(event) =>
                   handleGuestCountChange(Number(event.target.value))
                 }
@@ -313,7 +309,7 @@ export default function TableSelectionPage() {
                   {floorTables.map((table) => {
                     const selected = table.id === tableId;
                     const occupied = table.status === "occupied";
-                    const tooSmall = table.seats < guestCount;
+                    const tooSmall = table.seats < partySize;
                     const disabled = occupied || tooSmall;
 
                     return (
@@ -393,7 +389,7 @@ export default function TableSelectionPage() {
               </span>
 
               <span className="text-sm font-bold">
-                {guestCount} {guestCount === 1 ? "Guest" : "Guests"}
+                {partySize} {partySize === 1 ? "Guest" : "Guests"}
               </span>
             </div>
 
@@ -446,7 +442,7 @@ export default function TableSelectionPage() {
               disabled={
                 !selectedTable ||
                 selectedTable.status !== "available" ||
-                selectedTable.seats < guestCount
+                selectedTable.seats < partySize
               }
               className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#f2690d] px-5 py-4 text-sm font-bold text-white transition-colors hover:bg-[#d95c0b] disabled:cursor-not-allowed disabled:bg-[#d8cfc1]"
             >
