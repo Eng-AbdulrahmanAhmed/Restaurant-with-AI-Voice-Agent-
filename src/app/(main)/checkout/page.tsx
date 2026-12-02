@@ -1,7 +1,12 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect, 
+  useMemo, 
+  useState,
+  useRef
+} from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -60,6 +65,9 @@ export default function CheckoutPage() {
   >({});
 
   const [saved, setSaved] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const isDelivery = fulfillmentType === "delivery";
   const isPickup = fulfillmentType === "pickup";
@@ -158,41 +166,117 @@ export default function CheckoutPage() {
     setSaved(false);
   };
 
-  const handleSubmit = (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
-    event.preventDefault();
 
-    const normalizedForm = {
-      ...form,
-      phone: form.phone.replace(/\s/g, ""),
-    };
+    const handleSubmit = async(
+      event: React.FormEvent<HTMLFormElement>
+    ) => {
+      event.preventDefault();
 
-    if (isDelivery) {
-      const nextErrors =
-        validateDeliveryInfo(normalizedForm);
+      const normalizedForm = {
+        ...form,
+        phone: form.phone.replace(/\s/g, ""),
+      };
 
-      setErrors(nextErrors);
+      // Validate form fields
+      if (isDelivery) {
+        const nextErrors = validateDeliveryInfo(normalizedForm);
 
-      if (hasDeliveryErrors(nextErrors)) {
-        return;
+        setErrors(nextErrors);
+
+        if (hasDeliveryErrors(nextErrors)) {
+          return;
+        }
+      } else {
+        const nextErrors = validateContactInformation(normalizedForm);
+
+        setErrors(nextErrors);
+
+        if (nextErrors.fullName || nextErrors.phone) {
+          return;
+        }
       }
-    } else {
-      const nextErrors =
-        validateContactInformation(normalizedForm);
 
-      setErrors(nextErrors);
+      // Validate dine-in requirements
+      if (isDineIn) {
+        if (!tableId) {
+          return;
+        }
 
-      if (nextErrors.fullName || nextErrors.phone) {
-        return;
+        if (partySize <= 0) {
+          return;
+        }
       }
 
-      if (isDineIn && !tableId) {
-        return;
+      // Validation passed
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = crypto.randomUUID();
       }
-    }
+      
+      const idempotencyKey = idempotencyKeyRef.current;
+      const orderPayload = {
+        customer_name: form.fullName.trim(),
+        customer_phone: form.phone.replace(/\s/g, ""),
+        
+        fulfillment_type: fulfillmentType,
+        
+        table_id: isDineIn ? tableId : null,
+        party_size: isDineIn ? partySize : null,
+        
+        delivery_info: isDelivery
+        ? {
+          city: form.city.trim(),
+          area: form.area.trim(),
+          street: form.street.trim(),
+          buildingNumber: form.buildingNumber.trim(),
+          apartment: form.apartment?.trim() ?? "",
+          landmark: form.landmark?.trim() ?? "",
+          deliveryInstructions: form.deliveryInstructions?.trim() ?? "",
+        }
+        : null,
+        
+        items: cart.map((item) => ({
+          product_id: item.productId,
+            variant_id: item.variantId,
+            quantity: item.quantity,
+          })),
 
-    setSaved(true);
+        idempotency_key: idempotencyKey,
+      };
+      try {
+  setIsSubmitting(true);
+  setSubmissionError("");
+
+  const response = await fetch("/api/orders", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(orderPayload),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result.error || "Failed to place your order."
+    );
+  }
+
+  setSaved(true);
+
+  console.log("Order created:", result.data);
+      } catch (error) {
+        console.error("Order submission failed:", error);
+
+        setSubmissionError(
+          error instanceof Error
+            ? error.message
+            : "Something went wrong. Please try again."
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+      //add empting the cart when order placed add 
   };
 
   if (cart.length === 0) {
@@ -577,6 +661,11 @@ export default function CheckoutPage() {
             </div>
           )}
 
+          {submissionError && (
+            <div className="rounded-xl border border-tomato/20 bg-tomato/10 p-3 text-sm text-tomato">
+              {submissionError}
+            </div>
+          )}
           {/* ACTIONS */}
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-ink/10 pt-4">
             <Link
@@ -586,28 +675,26 @@ export default function CheckoutPage() {
               <ArrowLeft size={14} strokeWidth={2.5} />
               Back to cart
             </Link>
-
             <button
               type="submit"
-              disabled={isDineIn && !tableId}
+              disabled={isSubmitting || (isDineIn && !tableId)}
               className="inline-flex items-center gap-2 rounded-full bg-orange px-6 py-2.5 text-xs font-semibold text-cream shadow-[0_10px_24px_-8px_rgba(242,105,13,0.6)] transition-all hover:-translate-y-0.5 hover:bg-orange-deep disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Check size={15} strokeWidth={2.5} />
-              Save information
+              {isSubmitting ? "Placing order..." : "Place Order"}
             </button>
           </div>
 
-          {saved && (
-            <div className="rounded-2xl border border-lettuce/20 bg-lettuce/10 p-4 text-sm text-lettuce">
-              <p className="font-semibold">
-                Information saved successfully.
-              </p>
-
-              <p className="mt-1 text-[11px] text-brown/70">
-                No order has been created yet. Order submission will be connected in the next step.
-              </p>
-            </div>
-          )}
+        {saved && (
+          <div className="rounded-2xl border border-lettuce/20 bg-lettuce/10 p-4 text-sm text-lettuce">
+            <p className="font-semibold">
+              Order submitted successfully!
+            </p>
+            <p className="mt-1 text-[11px] text-brown/70">
+              Your order is being processed.
+            </p>
+          </div>
+        )}
         </form>
 
         {/* ORDER SUMMARY */}

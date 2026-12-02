@@ -1,18 +1,12 @@
 
 import { NextRequest, NextResponse } from "next/server";
+// import { z } from "zod";
 
 export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
-
-    return NextResponse.json({
-      message: "Order request received",
-      data: body,
-    });
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid request" },
-      { status: 400 }
-    );
-  }
+  return NextResponse.json(
+    {
+      error: "Order creation is not implemented yet.",
+    },
+    { status: 501 }
+  );
 }

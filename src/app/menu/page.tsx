@@ -1255,25 +1255,22 @@ export default function CustomerMenuPage() {
 
       {/* Popup panel */}
       <div
-        className={`fixed bottom-24 right-6 z-50 w-[380px] max-w-[calc(100vw-3rem)]
-                    overflow-hidden rounded-[2rem] border border-ink/10 bg-white
+        className={`fixed bottom-24 right-6 z-50 flex max-h-[calc(100dvh-8rem)] w-[380px] max-w-[calc(100vw-3rem)]
+                    flex-col overflow-hidden rounded-[2rem] border border-ink/10 bg-white
                     shadow-[0_24px_60px_-24px_rgba(36,23,8,0.45)] transition-all duration-300
                     ${aiOpen ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"}`}
       >
         {/* Panel header */}
-        <div className="flex items-center justify-between border-b border-ink/10 bg-cream/60 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange/10 text-orange">
+        <div className="flex shrink-0 items-center justify-between border-b border-ink/10 bg-cream/60 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange/10 text-orange">
               <Bot size={18} />
-            </span>
-            <div>
-              <h3 className="font-display text-sm font-bold text-ink">
-                AI Voice Grill Master
+            </div>
+            <div className="flex flex-col leading-tight">
+              <h3 className="font-display text-sm font-bold text-ink leading-none">
+                GrillBot AI
               </h3>
-              <p
-                className="flex items-center gap-1.5 text-[10px] font-semibold text-brown"
-                aria-live="polite"
-              >
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold text-brown" aria-live="polite">
                 <span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
                 {assistantStatusLabel}
               </p>
@@ -1286,35 +1283,40 @@ export default function CustomerMenuPage() {
                 type="button"
                 onClick={endAiSession}
                 aria-label="End AI session"
-                className="flex items-center gap-1 rounded-full bg-tomato/10 px-2.5 py-1 text-[10px] font-bold text-tomato transition hover:bg-tomato/20"
+                className="flex items-center gap-1.5 rounded-full bg-tomato/10 px-3 py-1.5 text-[10px] font-bold text-tomato transition hover:bg-tomato/20"
               >
                 <PhoneOff size={11} />
-                End
+                End session
               </button>
             )}
             <button
               type="button"
               onClick={minimizeAiConsole}
               aria-label="Minimize console"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-brown/60 transition hover:bg-cream hover:text-ink"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-brown/60 transition hover:bg-cream hover:text-ink"
             >
               <X size={14} />
             </button>
           </div>
         </div>
 
-        <div className="p-5">
+        <div className="min-h-0 overflow-y-auto p-5">
           {error && (
             <div
               role="alert"
-              className="mb-3 flex items-start gap-2 rounded-xl border border-tomato/20 bg-tomato/5 px-3 py-2 text-[11px] font-semibold text-tomato"
+              className="mb-3 flex items-start gap-2 rounded-xl border border-tomato/20 bg-tomato/5 px-2.5 py-2"
             >
-              <AlertCircle size={13} className="mt-0.5 shrink-0" />
-              <span className="flex-1 leading-relaxed">{error}</span>
+              <AlertCircle size={12} className="mt-0.5 shrink-0 text-tomato" />
+              <p
+                className="line-clamp-3 min-w-0 flex-1 text-[10px] font-semibold leading-snug text-tomato/90"
+                title={error}
+              >
+                {error}
+              </p>
               <button
                 type="button"
                 onClick={() => void connect()}
-                className="shrink-0 underline decoration-tomato/40 underline-offset-2"
+                className="shrink-0 rounded-full bg-tomato/10 px-2.5 py-0.5 text-[10px] font-bold text-tomato transition hover:bg-tomato/20"
               >
                 Retry
               </button>
@@ -1325,51 +1327,49 @@ export default function CustomerMenuPage() {
             <button
               type="button"
               onClick={() => void enableAudio()}
-              className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gold/15 px-3 py-2 text-[11px] font-bold text-ink transition hover:bg-gold/25"
+              className="mb-3 flex w-full items-center justify-center gap-2.5 rounded-xl bg-gold/15 px-3 py-2.5 text-[11px] font-bold text-ink transition hover:bg-gold/25"
             >
               <VolumeX size={14} />
               Tap to enable sound
             </button>
           )}
 
-          {/* Mic & wave row */}
-          <div className="mb-4 flex items-center justify-between rounded-2xl bg-cream/80 p-3.5">
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                {status === "speaking" && (
-                  <span className="absolute -inset-2.5 animate-ping rounded-full bg-orange/25" />
+          {/* Mic & audio visual — microphone as the main interaction element */}
+          <div className="mb-4 flex flex-col items-center justify-center rounded-2xl bg-cream/80 p-4">
+            <div className="relative flex items-center justify-center">
+              {status === "speaking" && (
+                <span className="absolute -inset-1 animate-ping rounded-full bg-orange/20" />
+              )}
+              <button
+                type="button"
+                onClick={handleMicClick}
+                aria-label={micEnabled ? "Mute microphone" : "Talk to the AI assistant"}
+                aria-pressed={micEnabled}
+                className={`relative flex h-16 w-16 items-center justify-center rounded-full text-cream shadow-xl transition-transform hover:scale-105 active:scale-95 ${
+                  micEnabled
+                    ? "bg-tomato shadow-tomato/25"
+                    : "bg-orange shadow-[0_10px_25px_-8px_rgba(242,105,13,0.6)]"
+                }`}
+              >
+                {status === "connecting" ? (
+                  <Loader2 size={24} className="animate-spin" />
+                ) : micEnabled ? (
+                  <Mic size={24} />
+                ) : (
+                  <MicOff size={24} />
                 )}
-                <button
-                  type="button"
-                  onClick={handleMicClick}
-                  aria-label={micEnabled ? "Mute microphone" : "Talk to the AI assistant"}
-                  aria-pressed={micEnabled}
-                  className={`relative flex h-14 w-14 items-center justify-center rounded-full text-cream shadow-lg transition-transform hover:scale-105 active:scale-95 ${
-                    micEnabled
-                      ? "bg-tomato shadow-tomato/20"
-                      : "bg-orange shadow-[0_8px_20px_-6px_rgba(242,105,13,0.7)]"
-                  }`}
-                >
-                  {status === "connecting" ? (
-                    <Loader2 size={22} className="animate-spin" />
-                  ) : micEnabled ? (
-                    <Mic size={22} />
-                  ) : (
-                    <MicOff size={22} />
-                  )}
-                </button>
-              </div>
-              <div>
-                <p className="text-xs font-bold text-ink">{micTitle}</p>
-                <p className="text-[11px] text-brown">{micHint}</p>
-              </div>
+              </button>
+            </div>
+            <div className="mt-3 text-center">
+              <p className="text-xs font-bold text-ink">{micTitle}</p>
+              <p className="text-[10px] text-brown">{micHint}</p>
             </div>
 
-            <div className="flex h-5 items-center gap-1" aria-hidden>
+            <div className="mt-4 flex h-4 items-center gap-1.5" aria-hidden>
               {[0.4, 0.9, 0.6, 1, 0.5].map((factor, i) => (
                 <span
                   key={i}
-                  className={`w-1 rounded-full transition-all duration-200 ${
+                  className={`w-1.5 rounded-full transition-all duration-200 ${
                     status === "listening" || status === "speaking"
                       ? "animate-pulse bg-orange"
                       : "bg-ink/15"
@@ -1377,7 +1377,7 @@ export default function CustomerMenuPage() {
                   style={{
                     height:
                       status === "listening" || status === "speaking"
-                        ? `${factor * 20}px`
+                        ? `${factor * 24}px`
                         : "6px",
                     animationDelay: `${i * 100}ms`,
                   }}
@@ -1387,9 +1387,9 @@ export default function CustomerMenuPage() {
           </div>
 
           {/* Suggested voice commands */}
-          <div className="mb-3">
-            <p className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-brown/75">
-              Suggested voice commands:
+          <div className="mb-4">
+            <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-brown/75">
+              Suggested commands
             </p>
             <div className="flex flex-wrap gap-1.5">
               {[
@@ -1400,7 +1400,7 @@ export default function CustomerMenuPage() {
                 <button
                   key={cmd}
                   onClick={() => executeVoiceOrder(cmd)}
-                  className="rounded-full border border-ink/10 bg-white px-2.5 py-1 text-[11px] font-semibold text-brown transition hover:border-orange hover:text-orange"
+                  className="rounded-full border border-ink/10 bg-white px-3 py-1.5 text-[10px] font-semibold text-brown transition hover:border-orange hover:text-orange"
                 >
                   ✦ &ldquo;{cmd}&rdquo;
                 </button>
@@ -1411,23 +1411,33 @@ export default function CustomerMenuPage() {
           {/* Conversation feed */}
           <div
             ref={feedRef}
-            className="max-h-36 space-y-2 overflow-y-auto rounded-xl border border-ink/5 bg-cream/50 p-2.5 text-xs"
+            className="max-h-[176px] space-y-3 overflow-y-auto rounded-2xl border border-ink/5 bg-cream/50 p-3 text-xs"
           >
-            {conversation.map((msg, index) => (
-              <div
-                key={index}
-                className={`rounded-lg p-2 leading-relaxed ${
-                  msg.role === "user"
-                    ? "ml-4 bg-ink text-cream"
-                    : "mr-4 bg-white text-ink shadow-sm"
-                }`}
-              >
-                <span className="text-[9px] font-bold uppercase tracking-wider opacity-60">
-                  {msg.role === "user" ? "You" : "GrillBot"}
-                </span>
-                <p className="mt-0.5">{msg.text}</p>
-              </div>
-            ))}
+            {conversation.map((msg, index) => {
+              const isUser = msg.role === "user";
+              return (
+                <div
+                  key={index}
+                  className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
+                >
+                  <div className="flex items-center gap-1.5 px-1 text-[9px] font-bold uppercase tracking-wider text-brown/60">
+                    <span>{isUser ? "You" : "GrillBot"}</span>
+                    <span className="font-medium normal-case tracking-normal text-brown/40">
+                      {msg.time}
+                    </span>
+                  </div>
+                  <div
+                    className={`mt-1 max-w-[85%] rounded-2xl px-3 py-2 leading-relaxed ${
+                      isUser
+                        ? "rounded-tr-md bg-ink text-cream"
+                        : "rounded-tl-md border border-ink/10 bg-white text-ink shadow-sm"
+                    }`}
+                  >
+                    <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
